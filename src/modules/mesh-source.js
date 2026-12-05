@@ -2,7 +2,7 @@ modules["mesh-source.js"]=(()=>{
 const {readEmbeddedMesh, resolveRemoteMesh}=modules["offline-mesh.js"];
 const SAFE_ID=/^[a-zA-Z0-9-]+$/;
 const SAFE_BASE=/^\.\/assets\/[a-zA-Z0-9._-]+$/;
-const SAFE_REL_JSON=/^audio\/sound-samples\.json$/;
+const SAFE_REL_JSON=/^(?:audio\/sound-samples\.json|i18n\/(?:zh|ja|ko|es|fr|de|pt)\.json)$/;
 const meshPacketCache=new Map();
 const jsonAssetCache=new Map();
 let fieldPoolPromise=null;

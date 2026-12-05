@@ -24,9 +24,12 @@ import subprocess
 
 REPO = pathlib.Path(__file__).resolve().parent.parent
 SRC = REPO / "src"
+I18N_DIR = SRC / "i18n"
+I18N_LANGS = ("zh", "ja", "ko", "es", "fr", "de", "pt")
 ASSETS = REPO / "assets" / "embedded_assets.part"
 PUBLIC = REPO / "public"
 CJK_RX = re.compile(r"[\u4e00-\u9fff]")
+FORBIDDEN_EXAM_RX = re.compile(r"\u5e7f\u897f|\u9ad8\u8003|gx2027|gxeea|jyt\.gxzf", re.I)
 SCRIPT_BLOCK_RX = re.compile(r"<script(\b[^>]*)>(.*?)</script>", flags=re.I | re.S)
 ASSET_BLOCK_RX = re.compile(r"<script\s+([^>]*)>(.*?)</script>", flags=re.S)
 
@@ -259,7 +262,21 @@ def build(single_file: bool, out_dir: pathlib.Path) -> None:
     assets_text = assets_bytes.decode("utf-8")
     sound_src_bytes = (SRC / "modules" / "sound-samples.js").read_bytes()
     sound_rate, sound_map = extract_sound_samples(sound_src_bytes.decode("utf-8"))
-    asset_hash = hashlib.sha256(assets_bytes + sound_src_bytes).hexdigest()[:12]
+
+    # Load and validate all 7 i18n language packs
+    i18n_packs: dict[str, str] = {}
+    i18n_hash_parts: list[bytes] = []
+    for lang in I18N_LANGS:
+        p = I18N_DIR / f"{lang}.json"
+        assert p.exists(), f"Missing i18n language pack: {p}"
+        data = json.loads(p.read_text(encoding="utf-8"))
+        assert data.get("lang") == lang and isinstance(data.get("strings"), dict) and len(data["strings"]) >= 700
+        compact = json.dumps(data, ensure_ascii=False, separators=(",", ":"))
+        assert not FORBIDDEN_EXAM_RX.search(compact), f"Forbidden regional exam term in {p}"
+        i18n_packs[lang] = compact
+        i18n_hash_parts.append(compact.encode("utf-8"))
+
+    asset_hash = hashlib.sha256(assets_bytes + sound_src_bytes + b"".join(i18n_hash_parts)).hexdigest()[:12]
 
     js_chunks: list[str] = []
     for name in man["modules"]:
@@ -282,7 +299,15 @@ def build(single_file: bool, out_dir: pathlib.Path) -> None:
     assert "__META_CSP__" in head and "__ASSET_META__" in head
 
     asset_meta = "" if single_file else f'\n<meta name="physlab-assets" content="./assets/{asset_hash}">'
-    inline_assets = assets_text if single_file else ""
+    inline_i18n = ""
+    if single_file:
+        inline_i18n = "\n".join(
+            f'<script type="application/json" id="physlab-i18n-{lang}">'
+            + re.sub(r"</script", r"<\\/script", body, flags=re.I)
+            + "</script>"
+            for lang, body in i18n_packs.items()
+        ) + "\n"
+    inline_assets = (assets_text + "\n" + inline_i18n) if single_file else ""
     assembled_head = (
         head.replace("__STYLE_SLOT_0__", css0, 1)
             .replace("__STYLE_SLOT_1__", css1, 1)
@@ -311,7 +336,11 @@ def build(single_file: bool, out_dir: pathlib.Path) -> None:
 
     full_html = pre_html.replace("__META_CSP__", meta_csp, 1)
     assert full_html.count("<script") == full_html.count("</script>"), "Unbalanced <script> tags!"
-    assert not CJK_RX.search(full_html), "Unexpected CJK characters found in English build!"
+    # Default English UI shell and JS code must keep zero raw CJK characters in both build modes.
+    assert not CJK_RX.search(assembled_head + final_js + suffix), "Unexpected CJK found in English UI shell/JS!"
+    if not single_file:
+        assert not CJK_RX.search(full_html), "Unexpected CJK found in Web Split index.html!"
+    assert not FORBIDDEN_EXAM_RX.search(full_html), "Forbidden regional exam term in build!"
     assert executable_script_hashes(full_html) == script_hashes, "CSP script hashes drifted after substitution!"
 
     out_html = out_dir / "index.html"
@@ -339,11 +368,16 @@ def build(single_file: bool, out_dir: pathlib.Path) -> None:
             json.dumps({"sampleRate": sound_rate, "samples": sound_map}, separators=(",", ":")),
             encoding="utf-8",
         )
+        i18n_out = out_dir / "assets" / asset_hash / "i18n"
+        i18n_out.mkdir(parents=True, exist_ok=True)
+        for lang, compact in i18n_packs.items():
+            (i18n_out / f"{lang}.json").write_text(compact, encoding="utf-8")
         (out_dir / "sw.js").write_text(render_service_worker(shell_hash, asset_hash), encoding="utf-8")
         print(
             f"SPLIT_ASSETS_OK: assets/{asset_hash} | "
             f"{counts['photos']} WebP photos, {counts['meshes']} LZ4 meshes, "
-            f"{counts['fields']} shared pages, {len(sound_map)} audio samples + sw.js"
+            f"{counts['fields']} shared pages, {len(sound_map)} audio samples, "
+            f"{len(i18n_packs)} i18n packs + sw.js"
         )
 
     mode_label = "SINGLE_FILE" if single_file else "WEB_SPLIT"

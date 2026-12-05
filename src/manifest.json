@@ -37,6 +37,7 @@
     "optical-surfaces.js",
     "offline-mesh.js",
     "mesh-source.js",
+    "i18n.js",
     "scene3d.js",
     "chart-reader.js",
     "chart.js",

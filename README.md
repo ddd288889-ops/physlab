@@ -3,6 +3,7 @@
 [![CI](https://github.com/ddd288889-ops/physlab/actions/workflows/ci.yml/badge.svg)](https://github.com/ddd288889-ops/physlab/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Zero Dependencies](https://img.shields.io/badge/Dependencies-Zero-brightgreen.svg)](#architecture)
+[![Languages](https://img.shields.io/badge/Languages-8%20(EN%20Default)-informational.svg)](#internationalization)
 [![WebGL1 PBR](https://img.shields.io/badge/Renderer-WebGL1%20GGX%20PBR-orange.svg)](#rendering-engine)
 [![Physics Tests](https://img.shields.io/badge/Physics%20Regression-2%2C356%20Passed-success.svg)](#verification)
 
@@ -42,6 +43,11 @@ Built on a hand-written **WebGL1 GGX Physically-Based Rendering (PBR)** engine w
 
 ### Physically Self-Consistent Measurement & Uncertainty Engine
 - Opt-in deterministic seeded error model (`src/modules/measurement-realism.js`) that perturbs **only primary physical instrument readings** at each instrument's real resolution (e.g., 0.1° protractor, 0.001 s stopwatch, 0.01 V voltmeter, 0.01 mm micrometer) and **recomputes all derived quantities** via exact physics equations—ensuring students' manual checks (`P = UI`, `R = U/I`, `λ = dΔx/L`, `R + T = 100%`, `F = mω²r`, `A = ln(2)·N/T½`) remain 100% self-consistent.
+
+### Internationalization (8 Languages · Zero Initial Overhead)
+- Defaults to **English** with zero extra initial payload or runtime observer overhead.
+- Switch live inside **Settings → Display & Controls → Language** among **8 global languages**: **English**, **简体中文**, **日本語**, **한국어**, **Español**, **Français**, **Deutsch**, and **Português**.
+- Language packs (`~15–25 KiB` Brotli each) are fetched strictly on demand from same-origin content-hashed `/assets/<hash>/i18n/<lang>.json`, cached permanently by the Service Worker, and also bundled offline in `--single-file` builds.
 
 ---
 

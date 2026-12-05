@@ -2560,6 +2560,9 @@ body.lectern-open #lecternSettingsBtn.ls-launch { display: inline-flex; }
 #labSettingsDialog .ls-choice { flex: none; display: flex; gap: 2px; align-items: center; padding: 3px; border: 1px solid var(--ls-line); border-radius: 8px; background: var(--ls-bg); }
 #labSettingsDialog .ls-choice button { min-width: 51px; min-height: 32px; border: 1px solid transparent; padding: 3px 10px; border-radius: 5px; background: transparent; color: var(--ls-secondary); font-size: .83rem; }
 #labSettingsDialog .ls-choice button[aria-pressed="true"] { background: var(--ls-active); color: var(--ls-strong); border-color: #e5c3b2; font-weight: 650; }
+#labSettingsDialog .ls-select { flex: none; min-width: 148px; min-height: 38px; padding: 4px 12px; border: 1px solid var(--ls-line); border-radius: 8px; background: var(--ls-bg); color: var(--ls-ink); font-size: .88rem; font-weight: 600; cursor: pointer; }
+#labSettingsDialog .ls-select:focus-visible { outline: 2px solid var(--ls-strong); outline-offset: 2px; }
+#labSettingsDialog .ls-select:disabled { opacity: .6; cursor: wait; }
 #labSettingsDialog .ls-switch { position: relative; border: 0; min-width: 52px; min-height: 44px; display: inline-flex; align-items: center; justify-content: center; padding: 0; background: transparent; }
 #labSettingsDialog .ls-switch span { position: relative; display: block; width: 42px; height: 24px; box-sizing: border-box; border-radius: 20px; background: #aaa99f; border: 1px solid #85867d; }
 #labSettingsDialog .ls-switch span::after { content: ""; position: absolute; top: 2px; left: 2px; width: 18px; height: 18px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px #25282138; }

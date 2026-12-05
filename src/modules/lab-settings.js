@@ -2,6 +2,7 @@ modules["lab-settings.js"]=(()=>{
 const {openLabDialog}=modules["lab-dialog.js"];
 const {icon}=modules["icons.js"];
 const {applyDisplayPrefs}=modules["lab-display-prefs.js"];
+const i18n=modules["i18n.js"];
 const key='physlab:preferences:v1', backupKey='physlab:last-json-export:v1';
 const defaults={textSize:'standard',contrast:'system',motion:'system',touchMode:'orbit',conditions:false,backupReminder:true};
 const choices={textSize:['standard','large'],contrast:['system','high'],motion:['system','reduce'],touchMode:['orbit','scroll']};
@@ -83,6 +84,10 @@ function mountLabSettings(adapter){
   modal.innerHTML='<div class="ls-shell"><header class="ls-head"><div class="ls-heading"><span class="ls-symbol" aria-hidden="true">'+icon('sliders')+'</span><h2 id="ls-title">Lab Settings</h2></div><button type="button" data-settings-close class="ls-close" aria-label="Close settings">'+icon('close')+'</button></header>'+
     '<div class="ls-tabs" role="tablist" aria-label="Settings categories">'+tabs.map(([id,name,symbol])=>'<button class="ls-tab" type="button" role="tab" id="ls-tab-'+id+'" data-tab="'+id+'" aria-controls="ls-panel-'+id+'">'+icon(symbol)+name+'</button>').join('')+'</div>'+
     '<div class="ls-scroll">'+panel('display','Reading & Touch',
+      row('language','Language','Switch interface language. Defaults to English.',
+        '<select id="labSettingsLanguage" class="ls-select" data-i18n-skip="1" aria-labelledby="ls-label-language" aria-describedby="ls-note-language">'+
+        (i18n?i18n.LANGUAGES.map(l=>'<option value="'+l.code+'">'+l.label+'</option>').join(''):'<option value="en">English</option>')+
+        '</select>')+
       choice('textSize','Text Size','Enlarge navigation, lab parameters, and readings.',['Standard','Large'])+
       choice('contrast','Text Contrast','Increase contrast for text, borders, and keyboard focus.',['System','High Contrast'])+
       choice('motion','Interface Motion','Reduce UI transitions while keeping simulations at your chosen speed.',['System','Reduced'])+
@@ -167,6 +172,8 @@ function mountLabSettings(adapter){
       const k=b.dataset.toggle;
       b.setAttribute('aria-checked',String(k in prefs?prefs[k]:Boolean(state[k])));
     }
+    const langSel=find('#labSettingsLanguage');
+    if(langSel&&i18n)langSel.value=i18n.getLanguage();
     const volume=find('#labSettingsVolume');volume.value=String(state.volume);volume.disabled=!state.sound;
     find('output[for="labSettingsVolume"]').textContent=state.volume+'%';
     find('[data-renderer]').textContent=state.renderer;
@@ -285,6 +292,7 @@ function mountLabSettings(adapter){
     if(b.hasAttribute('data-cancel-reset')){restorePrompt(false);find('[data-reset]').focus();return;}
     if(b.hasAttribute('data-confirm-reset')){
       prefs={...defaults};applyDisplayPrefs(prefs);
+      if(i18n&&i18n.getLanguage()!=='en')i18n.setLanguage('en').catch(()=>{});
       for(const k of Object.keys(adapter.defaults))adapter.set(k,adapter.defaults[k]);
       persist();restorePrompt(false);find('[data-reset]').focus();sync();
       message(storageOK?'Restored default settings.':temporaryMessage);return;
@@ -298,6 +306,25 @@ function mountLabSettings(adapter){
     }else return;
     persist();sync();message(storageOK?'':temporaryMessage);
   });
+  const langSelect=find('#labSettingsLanguage');
+  if(langSelect&&i18n){
+    langSelect.addEventListener('change',async ()=>{
+      const target=langSelect.value;
+      langSelect.disabled=true;
+      message('Switching language\u2026');
+      try{
+        await i18n.setLanguage(target);
+        sync();
+        message('Language switched');
+      }catch{
+        langSelect.value=i18n.getLanguage();
+        message('Unable to load language pack right now.');
+      }finally{
+        langSelect.disabled=false;
+      }
+    });
+    doc.addEventListener('physlab:language-change',()=>{langSelect.value=i18n.getLanguage();});
+  }
   find('#labSettingsVolume').addEventListener('input',e=>{
     adapter.set('volume',e.target.valueAsNumber);sync();
   });

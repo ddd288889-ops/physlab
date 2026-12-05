@@ -152,6 +152,22 @@ if (sha256(JSON.stringify(splitAudio.samples)) !== sha256(JSON.stringify(expecte
   throw new Error('Audio samples payload mismatch');
 }
 
+// 6. Bit-exact i18n pack verification across all 7 non-English languages
+const i18nLangs = ['zh', 'ja', 'ko', 'es', 'fr', 'de', 'pt'];
+const i18nDir = path.join(assetRoot, 'i18n');
+for (const lang of i18nLangs) {
+  const splitPack = JSON.parse(fs.readFileSync(path.join(i18nDir, `${lang}.json`), 'utf8'));
+  const offlineBlock = blockMap.get(`physlab-i18n-${lang}`);
+  if (!offlineBlock) throw new Error(`Missing physlab-i18n-${lang} in offline bundle`);
+  const offlinePack = JSON.parse(offlineBlock.textContent);
+  if (sha256(JSON.stringify(splitPack)) !== sha256(JSON.stringify(offlinePack))) {
+    throw new Error(`i18n pack mismatch for ${lang}`);
+  }
+  if (Object.keys(splitPack.strings || {}).length < 700) {
+    throw new Error(`i18n pack ${lang} has too few entries`);
+  }
+}
+
 console.log(
-  `SPLIT_EQUIVALENCE_PASSED: 50/50 meshes bit-exact (avg ${(totalPagesFetched / 50).toFixed(1)} pages/mesh, max ${maxPagesPerMesh}), 94/94 WebP photos bit-exact, ${Object.keys(splitAudio.samples).length}/${Object.keys(expectedAudio.samples).length} audio samples bit-exact!`
+  `SPLIT_EQUIVALENCE_PASSED: 50/50 meshes bit-exact (avg ${(totalPagesFetched / 50).toFixed(1)} pages/mesh, max ${maxPagesPerMesh}), 94/94 WebP photos bit-exact, ${Object.keys(splitAudio.samples).length}/${Object.keys(expectedAudio.samples).length} audio samples bit-exact, ${i18nLangs.length}/${i18nLangs.length} i18n packs bit-exact!`
 );
