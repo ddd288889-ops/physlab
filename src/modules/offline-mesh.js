@@ -25,13 +25,9 @@ function unpackMesh(encoded, size){
   return new TextDecoder().decode(out);
 }
 
-// Addresses refer to slices of the original base64 fields, never to re-encoded geometry.
-// Buffers, DOM references and temporary strings here last only for this model load.
-function readEmbeddedMesh(element){
-  const model=JSON.parse(element.dataset.bytes
-    ? unpackMesh(element.textContent,Number(element.dataset.bytes))
-    : element.textContent);
-  const pages=new Map(),fields=new Map();
+// Resolve geometry shared-field slice references from a preloaded page map.
+function hydrateSharedFields(model, pages){
+  const fields=new Map();
   for(const geometry of model.geometry){
     for(const key of ['p','n','i']){
       const ref=geometry[key];
@@ -42,13 +38,8 @@ function readEmbeddedMesh(element){
       let value=fields.get(offset);
       if(value===undefined){
         const page=Math.floor(offset/32768),start=offset%32768;
-        let text=pages.get(page);
-        if(text===undefined){
-          const block=element.ownerDocument.getElementById('physlab-field-'+page);
-          if(!block)throw Error('Shared geometry data missing from offline bundle');
-          text=block.textContent;
-          pages.set(page,text);
-        }
+        const text=pages.get(page);
+        if(text===undefined)throw Error('Shared geometry data missing from bundle');
         if(start+length>text.length)throw Error('Shared apparatus data truncated');
         value=text.slice(start,start+length);
         fields.set(offset,value);
@@ -61,5 +52,52 @@ function readEmbeddedMesh(element){
   return model;
 }
 
-return {unpackMesh, readEmbeddedMesh};
+// Addresses refer to slices of the original base64 fields, never to re-encoded geometry.
+// Buffers, DOM references and temporary strings here last only for this model load.
+function readEmbeddedMesh(element){
+  const model=JSON.parse(element.dataset.bytes
+    ? unpackMesh(element.textContent,Number(element.dataset.bytes))
+    : element.textContent);
+  const pages=new Map();
+  for(const geometry of model.geometry){
+    for(const key of ['p','n','i']){
+      const ref=geometry[key];
+      if(typeof ref==='string')continue;
+      const [offset,length]=ref;
+      if(!Number.isSafeInteger(offset)||offset<0||!Number.isInteger(length)||length<1)
+        throw Error('Invalid shared apparatus data address');
+      const page=Math.floor(offset/32768);
+      if(!pages.has(page)){
+        const block=element.ownerDocument.getElementById('physlab-field-'+page);
+        if(!block)throw Error('Shared geometry data missing from offline bundle');
+        pages.set(page,block.textContent);
+      }
+    }
+  }
+  return hydrateSharedFields(model, pages);
+}
+
+// Async resolver for split web builds: fetches only the shared pages referenced by this mesh in parallel.
+async function resolveRemoteMesh(encoded, bytes, fetchFieldPage){
+  const model=JSON.parse(bytes ? unpackMesh(encoded, Number(bytes)) : encoded);
+  const needed=new Set();
+  for(const geometry of model.geometry){
+    for(const key of ['p','n','i']){
+      const ref=geometry[key];
+      if(typeof ref==='string')continue;
+      const [offset,length]=ref;
+      if(!Number.isSafeInteger(offset)||offset<0||!Number.isInteger(length)||length<1)
+        throw Error('Invalid shared apparatus data address');
+      needed.add(Math.floor(offset/32768));
+    }
+  }
+  const pages=new Map();
+  if(needed.size){
+    const entries=await Promise.all([...needed].map(async page=>[page, await fetchFieldPage(page)]));
+    for(const [page, text] of entries)pages.set(page, text);
+  }
+  return hydrateSharedFields(model, pages);
+}
+
+return {unpackMesh, readEmbeddedMesh, resolveRemoteMesh};
 })();

@@ -1,10 +1,15 @@
 modules["sound.js"]=(()=>{
 // Laboratory acoustics. Decode only a requested sound, after a user gesture.
-const {sampleRate, samples}=modules["sound-samples.js"];
+const {sampleRate, samples, ensureSamples}=modules["sound-samples.js"];
 const {scheduleDecayCounts}=modules["decay-acoustics.js"];
 
-let ctx=null,master=null,enabled=false,volume=.55,timerVoice=null,timerHz=0;
+let ctx=null,master=null,enabled=false,volume=.55,timerVoice=null,timerHz=0,samplesRequested=false;
 const buffers=new Map(),voices=new Set(),recent=new Map();
+function primeSamples(){
+  if(samplesRequested||typeof ensureSamples!=='function')return;
+  samplesRequested=true;
+  ensureSamples().then(loaded=>{if(loaded)buffers.clear();}).catch(()=>{samplesRequested=false;});
+}
 try {
   const preference=localStorage.getItem('physlab:sound:v1');
   enabled=preference==='1';
@@ -20,6 +25,7 @@ function soundVolume(){return volume;}
 function save(key,val){try{localStorage.setItem(key,String(val));}catch{}}
 function wakeSound(){
   if(!enabled||!volume||typeof window==='undefined'||document.hidden)return null;
+  primeSamples();
   const Ctor=window.AudioContext||window.webkitAudioContext;
   if(!Ctor)return null;
   try{
@@ -37,7 +43,7 @@ function stopLabSounds(){
 function setSoundEnabled(next){
   enabled=Boolean(next);save('physlab:sound:v1',enabled?'1':'0');
   if(!enabled){stopLabSounds();if(master)master.gain.value=0;}
-  else if(master)master.gain.value=volume;
+  else{primeSamples();if(master)master.gain.value=volume;}
 }
 function setSoundVolume(next){
   if(!Number.isFinite(next))return;

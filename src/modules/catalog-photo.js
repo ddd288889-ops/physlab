@@ -1,5 +1,20 @@
 modules["catalog-photo.js"]=(()=>{
 const mediaMotion=typeof window!=='undefined'&&window.matchMedia?window.matchMedia('(prefers-reduced-motion: reduce)'):null;
+const SAFE_BASE=/^\.\/assets\/[a-zA-Z0-9._-]+$/;
+const ANIM_IDS=new Set([
+  'analogOhm','boyle','capacitor','centripetal','decay','diffraction','doubleSlit','emf',
+  'forceAddition','friction','hooke','induction','instantVelocity','isochoric','lamp',
+  'lengthTools','mechanicalEnergy','momentum','multimeter','newton','oilFilm','pendulum',
+  'photoelectric','projectile','refraction','resistivity','sensor','spring',
+  'totalReflection','transformer','travelingWave'
+]);
+
+function getAssetBase(){
+  if(typeof document==='undefined')return '';
+  const meta=document.querySelector('meta[name="physlab-assets"]');
+  const base=meta?String(meta.getAttribute('content')||'').trim():'';
+  return SAFE_BASE.test(base)?base:'';
+}
 
 function motionReduced(){
   if(typeof document==='undefined')return true;
@@ -9,18 +24,24 @@ function motionReduced(){
   return false;
 }
 
-// Each studio view is its own inert data block. Opening a close-up reads only that image.
+// Each studio view is either an inline inert data block (single-file mode)
+// or a content-hashed binary WebP file under ./assets/<hash>/photos/ (web split mode).
 function photoUrl(id){
   const key=id==='home-pendulum'?'pendulum-studio':id;
-  const image=document.getElementById('physlab-photo-'+key);
-  return image ? image.textContent : './catalog-images/'+key+'.webp';
+  const image=typeof document!=='undefined'?document.getElementById('physlab-photo-'+key):null;
+  if(image)return image.textContent;
+  const base=getAssetBase();
+  return base ? base+'/photos/'+key+'.webp' : './catalog-images/'+key+'.webp';
 }
 
 function animPhotoUrl(id){
   if(motionReduced())return photoUrl(id);
-  const base=id==='home-pendulum'?'pendulum':id;
-  const anim=document.getElementById('physlab-photo-'+base+'-anim');
-  return anim ? anim.textContent : photoUrl(id);
+  const baseKey=id==='home-pendulum'?'pendulum':id;
+  const anim=typeof document!=='undefined'?document.getElementById('physlab-photo-'+baseKey+'-anim'):null;
+  if(anim)return anim.textContent;
+  const assetBase=getAssetBase();
+  if(assetBase&&ANIM_IDS.has(baseKey))return assetBase+'/photos/'+baseKey+'-anim.webp';
+  return photoUrl(id);
 }
 
 const syncCallbacks=new Set();

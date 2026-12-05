@@ -12,7 +12,7 @@ permissions:
 
 jobs:
   verify:
-    name: Build & 2,356 Physics Regression Tests
+    name: Dual Build, 2,356 Physics Tests & 50/50 Split Equivalence
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -31,22 +31,34 @@ jobs:
       - name: Run 2,356 physics regression assertions
         run: node tests/verify_physics_31.mjs
 
-      - name: Build zero-dependency single-file bundle & run security/compliance gates
+      - name: Build Web Split & Offline Single-File bundles + security gates
         run: |
           python3 tools/build.py
+          python3 tools/build.py --single-file --out-dir dist-offline
           test -f dist/index.html
+          test -f dist/sw.js
           test -f dist/_headers
           test -f dist/robots.txt
+          test -f dist-offline/index.html
           python3 - <<'PY'
           import pathlib, re
-          mods = list(pathlib.Path("src/modules").glob("*.js"))
-          forbidden = re.compile(r"\b(?:eval|Function|fetch|XMLHttpRequest|WebSocket|EventSource|sendBeacon)\s*\(|document\.write")
+          mods = sorted(pathlib.Path("src/modules").glob("*.js"))
+          global_forbidden = re.compile(r"\b(?:eval|Function|XMLHttpRequest|WebSocket|EventSource|sendBeacon)\s*\(|document\.write")
+          fetch_rx = re.compile(r"\bfetch\s*\(")
           for f in mods:
-              assert not forbidden.search(f.read_text("utf-8")), f"Forbidden sink in {f}"
-          hdr = pathlib.Path("dist/_headers").read_text("utf-8")
-          script_src = hdr.split("script-src", 1)[1].split(";", 1)[0]
-          assert "'unsafe-inline'" not in script_src and "'unsafe-eval'" not in script_src
-          assert len(re.findall(r"'sha256-[A-Za-z0-9+/=]{43,44}'", script_src)) == 2
-          assert "connect-src 'none'" in hdr and "frame-ancestors 'none'" in hdr
+              txt = f.read_text("utf-8")
+              assert not global_forbidden.search(txt), f"Forbidden sink in {f}"
+              if fetch_rx.search(txt):
+                  assert f.name == "mesh-source.js", f"Unexpected fetch() outside mesh-source.js: {f}"
+                  assert "SAFE_BASE" in txt and "SAFE_ID" in txt and "same-origin" in txt
+          for hdr_path, expected_connect in [("dist/_headers", "connect-src 'self'"), ("dist-offline/_headers", "connect-src 'none'")]:
+              hdr = pathlib.Path(hdr_path).read_text("utf-8")
+              script_src = hdr.split("script-src", 1)[1].split(";", 1)[0]
+              assert "'unsafe-inline'" not in script_src and "'unsafe-eval'" not in script_src
+              assert len(re.findall(r"'sha256-[A-Za-z0-9+/=]{43,44}'", script_src)) == 2
+              assert expected_connect in hdr and "frame-ancestors 'none'" in hdr
           print("SECURITY_GATES_PASSED")
           PY
+
+      - name: Verify 50/50 meshes & 94/94 WebP photos bit-exact split equivalence
+        run: node tests/verify_split_assets.mjs

@@ -52,10 +52,11 @@ Built on a hand-written **WebGL1 GGX Physically-Based Rendering (PBR)** engine w
   - Zero-allocation per-frame draw lists (`renderParts` / `drawLists`), scalar inline frustum/scissor culling, GPU still-frame short-circuit caching (`preserveDrawingBuffer`), RAII WebGL resource rollback on init failure, and automatic 2D CPU rasterizer fallback.
 - **Retina-Native High-DPI Chart Engine (`src/modules/chart.js`)**:
   - Pre-bakes theoretical curves and thousands of immutable recorded measurement points into a native device-pixel (`1x`/`2x`/`3x` Retina) offscreen layer with half-pixel deduplication, updating only an 18 px dirty cursor stripe during 60–120 fps playback.
-- **Lossless Binary Mesh Storage (`assets/embedded_assets.part`)**:
-  - 50 Blender 5.3 Studio meshes quantized into 16-bit positions & 8-bit normals, LZ4-compressed across 61 deduplicated shared field pages, alongside 63 studio renders and 31 animated WebP covers.
-- **Zero External Runtime Dependencies**:
-  - No React, no Three.js, no CDN fonts, no `fetch()` calls. Builds cleanly into a single self-contained `dist/index.html` or deploys straight to Cloudflare Pages.
+- **Dual-Mode Zero-Dependency Architecture (`tools/build.py`)**:
+  - **Web Split Mode (default, Cloudflare Pages):** Ships a **`~422 KiB` Brotli** initial HTML shell (`1.60 MiB` raw, down from `18.5 MiB`), loading the consolidated `326 KiB` Brotli shared geometry pool, individual LZ4 meshes (`~95 KiB` avg), binary WebP studio renders/animations, and CC0 foley audio strictly on demand, cached forever by a content-hashed **Service Worker (`sw.js`)**.
+  - **Air-Gapped Single-File Offline Mode (`--single-file`):** Embeds all 50 meshes, 61 field pages, 94 WebP views, and CC0 foley into one self-contained `index.html` with `connect-src 'none'` — double-click to run offline forever.
+- **Cryptographic SHA-256 Hash-Locked CSP (`public/_headers` + CI Gate)**:
+  - Build-time W3C CSP3 SHA-256 hashing locks `script-src` exclusively to the two signed inline script blocks (zero `'unsafe-inline'`, zero `'unsafe-eval'`, zero external origins, `frame-ancestors 'none'`, `HSTS preload`, `COOP/CORP same-origin`), enforced automatically on every push in GitHub Actions CI.
 
 ### Verified Retina 2x Hardware Benchmarks (Apple Silicon WebKit)
 | Workload (2× Retina, Hardware WebGL) | Baseline | Optimized | Speedup |
@@ -69,14 +70,21 @@ Built on a hand-written **WebGL1 GGX Physically-Based Rendering (PBR)** engine w
 
 ## Quick Start
 
-### Build Standalone Bundle
-Requires **Python 3.9+** (optional `esbuild` in `PATH` for JS minification):
+### Build Web Split Bundle (Default — Cloudflare Pages & CDN)
+Requires **Python 3.9+** (optional `esbuild` in `PATH` for extra JS minification):
 
 ```bash
 python3 tools/build.py
 ```
 
-This generates `dist/index.html` (plus `dist/_headers` and `dist/robots.txt` for Cloudflare Pages). Open `dist/index.html` directly in any modern browser—no web server required.
+Generates `dist/` with a `~422 KiB` Brotli initial `index.html`, content-hashed `assets/<hash>/{photos,meshes,audio,fields-pool.json}`, versioned offline `sw.js`, and SHA-256 hash-locked `_headers`.
+
+### Build Air-Gapped Single-File Offline Bundle
+```bash
+python3 tools/build.py --single-file
+```
+
+Generates a self-contained `dist-offline/index.html` (all 50 meshes + 94 WebP views embedded, `connect-src 'none'`). Open directly via `file://` in any modern browser—no web server or internet required.
 
 ### Deploy to Cloudflare Pages
 Connect this repository in **Cloudflare Pages** with:
@@ -92,15 +100,17 @@ npx wrangler pages deploy dist --project-name=physlab-global --branch=main
 
 ## Verification
 
-Run the automated **2,356-assertion physics regression suite** covering all 31 laboratories, boundary conditions, and measurement uncertainty invariants (requires **Node.js 18+**):
+Run both automated verification suites (requires **Node.js 18+**):
 
 ```bash
-node tests/verify_physics_31.mjs
+node tests/verify_physics_31.mjs      # 2,356 physics & uncertainty assertions across all 31 labs
+node tests/verify_split_assets.mjs    # 50/50 meshes, 94/94 WebPs, 7/7 audio bit-exact split equivalence + CSP gates
 ```
 
 Expected output:
 ```text
 PHYSICS_REGRESSION_SUMMARY: 2356 passed, 0 failed across all 31 labs!
+SPLIT_EQUIVALENCE_PASSED: 50/50 meshes bit-exact ..., 94/94 WebP photos bit-exact, 7/7 audio samples bit-exact!
 ```
 
 ---
@@ -108,7 +118,7 @@ PHYSICS_REGRESSION_SUMMARY: 2356 passed, 0 failed across all 31 labs!
 ## Roadmap
 - **AI Socratic Lab Coach (xAI / Grok API):** Optional edge-proxied assistant accepting serialized `PhysLab/1` state snapshots (parameters, readings, seed, A/B comparisons) to guide experimental error analysis without giving away answers.
 - **WebGL2 + `OffscreenCanvas` Worker Rendering:** Move 3D rendering and physics stepping off the main UI thread for sustained 120 Hz performance on low-power classroom hardware.
-- **Strict TypeScript + Modular Lazy-Load Web Mode:** Split the 50 LZ4 meshes into on-demand route chunks + Service Worker cache for `< 400 KB` initial page load while preserving single-file offline builds.
+- **Strict TypeScript Migration:** Incremental `.d.ts` and strict-mode TypeScript compilation across the 90+ physics, geometry, and rendering modules.
 
 ---
 

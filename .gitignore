@@ -6,5 +6,6 @@
 *.key
 node_modules/
 dist/
+dist-offline/
 *.log
 __pycache__/
