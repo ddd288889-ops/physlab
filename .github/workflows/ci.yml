@@ -1,0 +1,39 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: Build & 2,356 Physics Regression Tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Run 2,356 physics regression assertions
+        run: node tests/verify_physics_31.mjs
+
+      - name: Build zero-dependency single-file bundle & run compliance gates
+        run: |
+          python3 tools/build.py
+          test -f dist/index.html
+          test -f dist/_headers
+          test -f dist/robots.txt

@@ -1,5 +1,6 @@
 # PhysLab — Zero-Dependency WebGL1 GGX PBR 3D Physics Laboratory
 
+[![CI](https://github.com/ddd288889-ops/physlab/actions/workflows/ci.yml/badge.svg)](https://github.com/ddd288889-ops/physlab/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Zero Dependencies](https://img.shields.io/badge/Dependencies-Zero-brightgreen.svg)](#architecture)
 [![WebGL1 PBR](https://img.shields.io/badge/Renderer-WebGL1%20GGX%20PBR-orange.svg)](#rendering-engine)
