@@ -2,6 +2,7 @@
 """Self-contained zero-dependency single-file builder for PhysLab Global."""
 from __future__ import annotations
 
+import base64
 import hashlib
 import json
 import pathlib
@@ -98,13 +99,34 @@ def main() -> None:
 
     out_html = DIST / "index.html"
     out_html.write_text(full_html, encoding="utf-8")
-    for name in ("_headers", "robots.txt"):
-        p = PUBLIC / name
-        if p.exists():
-            shutil.copy2(p, DIST / name)
+
+    # Compute exact W3C CSP3 SHA-256 hashes for every executable inline <script> block
+    # (ignoring inert data blocks like <script type="text/plain">).
+    script_hashes: list[str] = []
+    for m in re.finditer(r"<script(\b[^>]*)>(.*?)</script>", full_html, flags=re.I | re.S):
+        attrs = m.group(1) or ""
+        type_m = re.search(r"""\btype\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))""", attrs, flags=re.I)
+        stype = (type_m.group(1) or type_m.group(2) or type_m.group(3) or "").strip().lower() if type_m else ""
+        if stype and stype not in ("text/javascript", "application/javascript", "module"):
+            continue
+        script_body = m.group(2).replace("\r\n", "\n").replace("\r", "\n")
+        digest = base64.b64encode(hashlib.sha256(script_body.encode("utf-8")).digest()).decode("ascii")
+        script_hashes.append(f"'sha256-{digest}'")
+    assert len(script_hashes) == 2, f"Expected 2 executable scripts, found {len(script_hashes)}"
+
+    headers_tpl = (PUBLIC / "_headers").read_text(encoding="utf-8")
+    assert "__SCRIPT_CSP_HASHES__" in headers_tpl
+    rendered_headers = headers_tpl.replace("__SCRIPT_CSP_HASHES__", " ".join(script_hashes), 1)
+    assert "'unsafe-inline'" not in rendered_headers.split("script-src", 1)[1].split(";", 1)[0]
+    (DIST / "_headers").write_text(rendered_headers, encoding="utf-8")
+
+    robots = PUBLIC / "robots.txt"
+    if robots.exists():
+        shutil.copy2(robots, DIST / "robots.txt")
 
     raw = out_html.read_bytes()
     print(f"BUILD_OK: {out_html} | {len(raw):,} B ({len(raw)/1048576:.2f} MiB) | sha256={hashlib.sha256(raw).hexdigest()[:16]}...")
+    print(f"CSP_SCRIPT_HASHES: {' '.join(script_hashes)}")
 
 
 if __name__ == "__main__":

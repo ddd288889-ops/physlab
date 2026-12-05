@@ -31,9 +31,22 @@ jobs:
       - name: Run 2,356 physics regression assertions
         run: node tests/verify_physics_31.mjs
 
-      - name: Build zero-dependency single-file bundle & run compliance gates
+      - name: Build zero-dependency single-file bundle & run security/compliance gates
         run: |
           python3 tools/build.py
           test -f dist/index.html
           test -f dist/_headers
           test -f dist/robots.txt
+          python3 - <<'PY'
+          import pathlib, re
+          mods = list(pathlib.Path("src/modules").glob("*.js"))
+          forbidden = re.compile(r"\b(?:eval|Function|fetch|XMLHttpRequest|WebSocket|EventSource|sendBeacon)\s*\(|document\.write")
+          for f in mods:
+              assert not forbidden.search(f.read_text("utf-8")), f"Forbidden sink in {f}"
+          hdr = pathlib.Path("dist/_headers").read_text("utf-8")
+          script_src = hdr.split("script-src", 1)[1].split(";", 1)[0]
+          assert "'unsafe-inline'" not in script_src and "'unsafe-eval'" not in script_src
+          assert len(re.findall(r"'sha256-[A-Za-z0-9+/=]{43,44}'", script_src)) == 2
+          assert "connect-src 'none'" in hdr and "frame-ancestors 'none'" in hdr
+          print("SECURITY_GATES_PASSED")
+          PY
