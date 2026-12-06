@@ -80,6 +80,9 @@ function translateString(raw, pack){
   if((m=/^(\d+)\s+logged$/.exec(core))&&pats.loggedCount){
     return lead+pats.loggedCount.replace('{n}',m[1])+trail;
   }
+  if((m=/^(\d+)\s+models$/.exec(core))&&pats.modelsCount){
+    return lead+pats.modelsCount.replace('{n}',m[1])+trail;
+  }
   if((m=/^(\d+)\s+records$/.exec(core))&&pats.recordsCount){
     return lead+pats.recordsCount.replace('{n}',m[1])+trail;
   }

@@ -29,7 +29,7 @@ function mountKnowledge(root){
     text:norm([t.name,t.formula,t.terms,t.chapter,t.book,t.spec.axis,t.spec.out].join(' '))
   }]));
   root.innerHTML=`<header class="kn-title"><h1>Knowledge &amp; Formulas</h1><p>Choose a concept, vary the conditions, and watch how the formula responds on the apparatus.</p></header>
-    <div class="kn-filters"><label class="kn-search"><span>Search concepts or formulas</span><input id="knSearch" type="search" aria-controls="knResults" placeholder="e.g. Newton's Second Law, F=ma, interference"></label><label><span>Volume</span><select id="knBook"></select></label><label><span>Chapter</span><select id="knChapter"></select></label></div>
+    <div class="kn-filters"><label class="kn-search"><span>Search concepts or formulas</span><input id="knSearch" type="search" aria-controls="knResults" placeholder="e.g. Newton's Second Law, F=ma, interference"></label><label><span>Module</span><select id="knBook"></select></label><label><span>Chapter</span><select id="knChapter"></select></label></div>
     <div class="kn-layout"><aside class="kn-index"><div class="kn-list-head"><button type="button" id="knListToggle" aria-expanded="false" aria-controls="knResults">Select Concept</button><div id="knCount" role="status"></div><button type="button" id="knClear" hidden>Clear Filters</button></div><div id="knResults" aria-label="Concept directory"></div></aside>
     <article class="kn-work" id="knWork"><div class="kn-heading"><div><p id="knPath"></p><h2 id="knTopic" tabindex="-1"></h2></div><button type="button" id="knProject" class="sub-button">Projector Mode</button></div>
       <p class="kn-observe" id="knPrompt"></p>
@@ -51,7 +51,7 @@ function mountKnowledge(root){
   const books=[...new Set([...curriculum,...topics.map(t=>t.book)])].filter(name=>topics.some(t=>t.book===name));
   function populateBooks(){
     const available=filter?books.filter(b=>topics.some(t=>t.book===b&&t.lab===filter)):books;
-    book.replaceChildren(option('All Volumes',''),...available.map(t=>option(t,t)));
+    book.replaceChildren(option('All Modules',''),...available.map(t=>option(t,t)));
   }
   function populateChapters(){
     const rows=topics.filter(t=>(!filter||t.lab===filter)&&(!book.value||t.book===book.value));
