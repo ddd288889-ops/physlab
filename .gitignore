@@ -7,5 +7,6 @@
 node_modules/
 dist/
 dist-offline/
+delivery_hsy/
 *.log
 __pycache__/

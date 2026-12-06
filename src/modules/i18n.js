@@ -83,6 +83,37 @@ function translateString(raw, pack){
   if((m=/^(\d+)\s+records$/.exec(core))&&pats.recordsCount){
     return lead+pats.recordsCount.replace('{n}',m[1])+trail;
   }
+  if((m=/^Resume\s*\u00b7\s*(.+?)\s*\u2192$/.exec(core))&&pats.resumeLab){
+    const inner=lookupDirect(dict,m[1])||m[1];
+    return lead+pats.resumeLab.replace('{name}',inner)+trail;
+  }
+  if((m=/^(\d+)\s*\/\s*(\d+)\s+Explorer Badges$/.exec(core))&&pats.badgesRatio){
+    return lead+pats.badgesRatio.replace('{n}',m[1]).replace('{total}',m[2])+trail;
+  }
+  if((m=/^Explore\s+(.+)$/.exec(core))&&pats.exploreLab){
+    const inner=lookupDirect(dict,m[1])||m[1];
+    return lead+pats.exploreLab.replace('{name}',inner)+trail;
+  }
+  if((m=/^Works Offline\s*\u00b7\s*Stored Locally Only\s*\u00b7\s*(.+)$/.exec(core))&&pats.offlineFooter){
+    return lead+pats.offlineFooter.replace('{ver}',m[1])+trail;
+  }
+  if((m=/^(.+?)\s*\u00b7\s*Stories \/ Poll \/ Challenge\s*\u00b7\s*Badges\s*(\d+)\/(\d+)$/.exec(core))&&pats.funSummary){
+    const inner=lookupDirect(dict,m[1])||m[1];
+    return lead+pats.funSummary.replace('{tag}',inner).replace('{n}',m[2]).replace('{total}',m[3])+trail;
+  }
+  if((m=/^Launch 3D Demo\s*\u00b7\s*(.+)$/.exec(core))&&pats.launchDemo){
+    const inner=lookupDirect(dict,m[1])||m[1];
+    return lead+pats.launchDemo.replace('{label}',inner)+trail;
+  }
+  if((m=/^Displacement of A rel\. to B:\s*(.+)$/.exec(core))&&pats.relDisp){
+    return lead+pats.relDisp.replace('{val}',m[1])+trail;
+  }
+  if((m=/^Velocity of A rel\. to B \(m\/s\)\s*=\s*(.+)$/.exec(core))&&pats.relVel){
+    return lead+pats.relVel.replace('{val}',m[1])+trail;
+  }
+  if((m=/^(\d+)\s+labs\s*\u00b7\s*(\d+)\s+probes$/.exec(core))&&pats.labsProbes){
+    return lead+pats.labsProbes.replace('{labs}',m[1]).replace('{probes}',m[2])+trail;
+  }
   if(core.includes(' \u00b7 ')){
     const parts=core.split(' \u00b7 ');
     let changed=false;
@@ -92,6 +123,16 @@ function translateString(raw, pack){
       return p;
     });
     if(changed)return lead+mapped.join(' \u00b7 ')+trail;
+  }
+  if(core.includes(' / ')){
+    const parts=core.split(' / ');
+    let changed=false;
+    const mapped=parts.map(p=>{
+      const tr=lookupDirect(dict,p);
+      if(tr!==null){changed=true;return tr;}
+      return p;
+    });
+    if(changed)return lead+mapped.join(' / ')+trail;
   }
   return null;
 }
